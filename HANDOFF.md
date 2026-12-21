@@ -31,7 +31,9 @@ checks I used for the report — you don't need them, but they're there if usefu
 
 ## 2. What I built (`01_schema.sql`)
 
-- **22 tables**, created parent-to-child so foreign keys resolve.
+- **21 tables**, created parent-to-child so foreign keys resolve. (VISIT_SUMMARY was merged into VISIT:
+  the summary fields — `care_provided`, `observations`, `follow_up_concerns`, `summary_submitted_at` —
+  are now nullable columns ON the `visit` row, filled when the summary is submitted.)
 - **Keys:** `PERSON` holds the generated id; `CLIENT` / `ELDERLY_PERSON` / `CAREGIVER` reuse it as
   PK = FK (one person can hold more than one role).
 - **14 sequences**, one per surrogate key, supplied via `DEFAULT nextval(...)`.
@@ -81,6 +83,22 @@ scheduled --clock in--> in_progress --clock out--> awaiting_summary --summary su
 `in_progress` is a real value — don't skip it. The schema does not force "summary before completed",
 so your scripts must do the steps in order.
 
+**Submitting a visit summary is now an UPDATE, not an INSERT (changed).** VISIT_SUMMARY was merged
+into VISIT, so there is no VISIT_SUMMARY table. Your "submit summary" transaction sets the summary
+columns on the visit row:
+
+```sql
+UPDATE visit
+   SET care_provided = :care, observations = :obs, follow_up_concerns = :concerns,
+       summary_submitted_at = now(), visit_status = 'completed'
+ WHERE visit_id = :v;
+```
+
+A visit "has a summary" when `care_provided IS NOT NULL`.
+
+**Booking model:** one request → one OR many visits. Each visit has its own status, so a single visit
+can be `cancelled` without touching its siblings (just set that one visit's `visit_status`).
+
 **Replacing a caregiver (A1).** Only one application per request may be `accepted`. To swap caregiver:
 set the old application to `ended` first (this frees the rule), then accept the new one. The old
 application and its visits stay for history. (`application_status`: pending, accepted, rejected,
@@ -128,7 +146,7 @@ sequences are advanced past the loaded data, so your inserts won't collide.
 Every task has a home in the schema, so you shouldn't need a structural change:
 - **Member 4 (Task 6):** request → `service_request` + `request_service` + `request_qualification`;
   apply → `application`; accept → partial unique index; clock in/out → `visit`; summary →
-  `visit_summary`; rating → `rating`.
+  `visit` summary columns (UPDATE, see §4); rating → `rating`.
 - **Member 5 (Task 7):** upcoming visits → `visit.scheduled_start`; available caregivers →
   `caregiver_availability`; request tracking → `request_status`; top-rated → `rating`; monthly
   revenue → `client_charge` + visit dates; most-requested services → `request_service`; average
@@ -138,14 +156,22 @@ Every task has a home in the schema, so you shouldn't need a structural change:
 
 ## 7. Data you can rely on (`02_seed_data.sql`)
 
+Booking model (FINAL): **one request → one OR MANY visits** (recurring care is the real-world norm).
+Each visit has its own status, so a single visit can be cancelled without affecting its siblings.
+Scoped out: recurrence-rule storage and cancellation side-effects (refunds/rebooking).
+Note: `VISIT_SUMMARY` has been merged into `VISIT` (summary fields are now nullable columns on VISIT),
+reducing the schema from 22 to 21 tables.
+
 - 20 caregivers (16 active, 1 pending, 1 suspended, 2 inactive), 20 clients, 30 elderly.
-- 50 service requests: 38 assigned, 7 open, 5 cancelled, dated across 2026.
-- 117 visits over accepted/ended applications; mix of completed / awaiting_summary / scheduled /
-  cancelled. Includes a replaced-caregiver case (request 1) with old visits retained.
-- 78 completed visits, each with a summary; 63 ratings (some completed visits left unrated).
+- **50 service requests**: 40 assigned, 6 open, 4 cancelled, dated across 2026. Assigned requests have
+  one or more visits (recurring mix).
+- **118 visits** (1–4 per accepted/ended application): ~101 completed, ~5 cancelled, ~4 awaiting_summary,
+  ~8 scheduled. Includes a replaced-caregiver case (request 1), which is also the **cancel-sibling
+  demo**: visit 2 is `cancelled` while visits 1 and 3 are `completed`.
+- Completed visits carry their summary (on the visit row); ~80% of completed visits are rated.
 - 12 preferred-caregiver designations.
-- Elderly person 41 has two authorised clients. Caregivers with failed / pending / retaken
-  assessments. Reference data: 4 service types, 4 qualifications, 4 programmes, 6 conditions.
+- Elderly person 41 has two authorised clients (A2). Caregivers with failed / pending / retaken
+  assessments (A3). Reference data: 4 service types, 4 qualifications, 4 programmes, 6 conditions.
 
 ---
 

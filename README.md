@@ -45,6 +45,9 @@ The project works through the full database design lifecycle:
 
 ## Key design features
 
+- **One request, one or more visits** — a care request can be a single visit or a recurring set
+  (e.g. several sessions over a week); each visit carries its own status, so a single visit can be
+  cancelled without affecting the others.
 - **Supertype/subtype people model** — a single person record can act as client, care recipient, or
   caregiver without duplicating personal data.
 - **Integrity at the database layer** — CHECK constraints, foreign keys, and triggers enforce the
