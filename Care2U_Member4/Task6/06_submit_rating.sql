@@ -1,15 +1,15 @@
 -- Task 6.6 | The client who submitted the request rates the completed visit.
 -- The ownership trigger checks the visit status and the client identity.
--- The score, comment, and time are simulated data.
+-- The simulation places the rating ten minutes after the visit summary.
 
 BEGIN;
 SET LOCAL search_path TO care2u;
 
 INSERT INTO rating (visit_id, client_id, rating_value, comments, rated_at)
 VALUES (
-    118, 22, 5,
+    119, 22, 5,
     'The meal preparation was helpful.',
-    TIMESTAMPTZ '2026-12-16 11:10:00+08'
+    (SELECT summary_submitted_at + INTERVAL '10 minutes' FROM visit WHERE visit_id = 119)
 );
 
 COMMIT;
