@@ -1,20 +1,18 @@
 -- Task 6.4a | The assigned caregiver clocks in to a scheduled visit.
--- The timestamp and successful location result are simulated inputs
--- from the mobile application for the database demonstration.
+-- Simulate a verified arrival five minutes after the scheduled start.
 
 BEGIN;
 SET LOCAL search_path TO care2u;
 
 DO $clock_in$
 DECLARE
-    target_visit_id CONSTANT BIGINT := 118;
+    target_visit_id CONSTANT BIGINT := 119;
     acting_caregiver_id CONSTANT BIGINT := 5;
-    simulated_clock_in CONSTANT TIMESTAMPTZ := TIMESTAMPTZ '2026-12-16 09:05:00+08';
     verified_at_service_location CONSTANT BOOLEAN := TRUE;
 BEGIN
     -- The database constraint requires location_verified = TRUE when clock-in is recorded.
     UPDATE visit AS v
-    SET clock_in_at = simulated_clock_in,
+    SET clock_in_at = v.scheduled_start + INTERVAL '5 minutes',
         location_verified = verified_at_service_location,
         visit_status = 'in_progress'
     FROM application AS a
@@ -44,4 +42,4 @@ SELECT v.visit_id,
        v.visit_status
 FROM care2u.visit AS v
 JOIN care2u.application AS a USING (application_id)
-WHERE v.visit_id = 118;
+WHERE v.visit_id = 119;

@@ -1,17 +1,16 @@
 -- Task 6.4b | The assigned caregiver clocks out of an in-progress visit.
--- The simulated clock-out time is later than the saved clock-in.
+-- Simulate departure five minutes before the scheduled end.
 
 BEGIN;
 SET LOCAL search_path TO care2u;
 
 DO $clock_out$
 DECLARE
-    target_visit_id CONSTANT BIGINT := 118;
+    target_visit_id CONSTANT BIGINT := 119;
     acting_caregiver_id CONSTANT BIGINT := 5;
-    simulated_clock_out CONSTANT TIMESTAMPTZ := TIMESTAMPTZ '2026-12-16 10:55:00+08';
 BEGIN
     UPDATE visit AS v
-    SET clock_out_at = simulated_clock_out,
+    SET clock_out_at = v.scheduled_end - INTERVAL '5 minutes',
         visit_status = 'awaiting_summary'
     FROM application AS a
     WHERE v.visit_id = target_visit_id
@@ -20,7 +19,7 @@ BEGIN
       AND a.application_status = 'accepted'
       AND v.visit_status = 'in_progress'
       AND v.location_verified IS TRUE
-      AND v.clock_in_at < simulated_clock_out
+      AND v.clock_in_at < v.scheduled_end - INTERVAL '5 minutes'
       AND v.clock_out_at IS NULL;
 
     IF NOT FOUND THEN
@@ -42,4 +41,4 @@ SELECT v.visit_id,
 FROM care2u.visit AS v
 JOIN care2u.application AS a USING (application_id)
 JOIN care2u.v_visit_duration AS d USING (visit_id)
-WHERE v.visit_id = 118;
+WHERE v.visit_id = 119;

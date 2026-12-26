@@ -9,7 +9,7 @@ DO $accept$
 DECLARE
     requesting_client_id CONSTANT BIGINT := 22;
     target_request_id CONSTANT BIGINT := 51;
-    target_application_id CONSTANT BIGINT := 92;
+    target_application_id CONSTANT BIGINT := 94;
     first_visit_start TIMESTAMPTZ;
     first_visit_end TIMESTAMPTZ;
 BEGIN

@@ -1,18 +1,21 @@
 -- Task 6.1 | An authorised client submits a service request.
 -- The sample data authorises client 22 to submit requests for care recipient 42.
--- SGD 55.00 is an illustrative estimate per visit. The service times are simulation data.
+-- The simulated visit is planned for the following day, 09:00 to 11:00 Singapore time.
+-- SGD 55.00 is an illustrative estimate per visit.
 
 BEGIN;
 SET LOCAL search_path TO care2u;
+SET LOCAL TIME ZONE 'Asia/Singapore';
 
+WITH planned_visit AS (
+    SELECT (CURRENT_DATE + 1 + TIME '09:00')::TIMESTAMPTZ AS starts_at
+)
 INSERT INTO service_request (
     client_id, elderly_id, requested_start, requested_end,
     transfer_required, request_status, expected_payout
 )
-VALUES (
-    22, 42, TIMESTAMPTZ '2026-12-16 09:00:00+08',
-    TIMESTAMPTZ '2026-12-16 11:00:00+08', FALSE, 'open', 55.00
-);
+SELECT 22, 42, starts_at, starts_at + INTERVAL '2 hours', FALSE, 'open', 55.00
+FROM planned_visit;
 
 -- currval returns the request ID generated in this database session.
 INSERT INTO request_service (request_id, service_type_id)
@@ -38,7 +41,8 @@ SELECT r.request_id,
        s.service_name,
        q.qualification_name,
        rq.requirement_level,
-       r.expected_payout
+       r.expected_payout,
+       r.requested_start AT TIME ZONE 'Asia/Singapore' AS requested_start_sgt
 FROM care2u.service_request AS r
 JOIN care2u.request_service AS rs USING (request_id)
 JOIN care2u.service_type AS s USING (service_type_id)
